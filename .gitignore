@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.DS_Store
+
+# 手元のセッションログは Git に含めない
+*.jsonl
+!examples/demo.jsonl
