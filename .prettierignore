@@ -1,4 +1,5 @@
 dist/
+artifacts/
 storybook-static/
 package-lock.json
 *.jsonl

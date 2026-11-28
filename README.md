@@ -11,6 +11,8 @@ npm ci
 npm start
 ```
 
+For desktop builds, see [Packaging](docs/packaging/README.md).
+
 ## ログを再生する
 
 1. 「ログを開く」で Codex のセッションファイル（JSONL）を選びます。通常は `~/.codex/sessions` 以下にあります。動作を試すには `examples/demo.jsonl` を開いてください。
