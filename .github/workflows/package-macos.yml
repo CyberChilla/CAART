@@ -30,6 +30,8 @@ jobs:
       - run: npm ci
       - name: Build the Apple Silicon disk image
         env:
+          # This job signs with the ad-hoc identity below and has no release credentials.
+          CSC_FOR_PULL_REQUEST: "true"
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: >-
           npm run package -- --mac --config packaging/macos.yml

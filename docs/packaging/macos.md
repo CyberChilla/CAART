@@ -19,6 +19,7 @@ press **Play**. All three messages should appear.
 The test DMG uses an ad-hoc signature for use on the build Mac. A DMG downloaded
 from CI may be blocked by Gatekeeper. The packaging workflow mounts the DMG,
 copies the app out of it and verifies replay on an Apple Silicon macOS 15 runner.
+The same installation and replay check passed locally on macOS 26.6.2.
 
 ## Sign and notarize a public DMG
 
