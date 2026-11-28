@@ -35,7 +35,8 @@ jobs:
           docker run --rm --volume "$PWD/artifacts:/packages:ro" ubuntu:24.04 sh -eu -c '
             apt-get update -qq
             apt-get install -qy --no-install-recommends /packages/CAART-*-amd64.deb
-            dependencies=$(ldd "$(command -v caart)")
+            executable=$(readlink -f "$(command -v caart)")
+            dependencies=$(ldd "$executable")
             if printf "%s\n" "$dependencies" | grep "not found"; then
               exit 1
             fi
