@@ -34,7 +34,7 @@ jobs:
         run: |
           docker run --rm --volume "$PWD/artifacts:/packages:ro" ubuntu:24.04 sh -eu -c '
             apt-get update -qq
-            apt-get install -qy --no-install-recommends /packages/CAART-*-x64.deb
+            apt-get install -qy --no-install-recommends /packages/CAART-*-amd64.deb
             dependencies=$(ldd "$(command -v caart)")
             if printf "%s\n" "$dependencies" | grep "not found"; then
               exit 1
@@ -43,7 +43,7 @@ jobs:
       - name: Install CAART and replay a session
         run: |
           cat /etc/os-release
-          package=(artifacts/CAART-*-x64.deb)
+          package=(artifacts/CAART-*-amd64.deb)
           dpkg-deb --field "${package[0]}" Package Version Architecture Depends
           test "$(dpkg-deb --field "${package[0]}" Architecture)" = amd64
           sudo apt-get update -qq
@@ -52,6 +52,6 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: caart-linux-x64
-          path: artifacts/CAART-*-x64.deb
+          path: artifacts/CAART-*-amd64.deb
           if-no-files-found: error
           retention-days: 7

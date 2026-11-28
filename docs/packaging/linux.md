@@ -10,7 +10,7 @@ npm ci
 npm run package -- --linux --config packaging/linux.yml
 ```
 
-The build writes `artifacts/CAART-<version>-x64.deb`. The Debian architecture name
+The build writes `artifacts/CAART-<version>-amd64.deb`. The Debian architecture name
 for x64 is `amd64`.
 
 ## Install and play a log
@@ -19,7 +19,7 @@ Use APT to install the package and resolve its dependencies. Use the path to the
 actual download or local build.
 
 ```sh
-sudo apt install ./CAART-0.1.0-x64.deb
+sudo apt install ./CAART-0.1.0-amd64.deb
 ```
 
 Launch **CAART** from the applications menu or run `caart` from a graphical
@@ -28,7 +28,7 @@ select it in **Open log** and press **Play**. All three messages should appear.
 
 ## Runtime dependencies and verification
 
-Run `dpkg-deb --field ./CAART-0.1.0-x64.deb Depends` to see the declared runtime
+Run `dpkg-deb --field ./CAART-0.1.0-amd64.deb Depends` to see the declared runtime
 packages. They cover GTK, desktop integration, NSS, the X11 and accessibility
 libraries, ALSA audio and GBM graphics. APT resolves their dependencies from the
 Ubuntu repositories. The installed desktop app includes Electron.
