@@ -1,5 +1,6 @@
 import { Alert, Divider, Stack } from "@mantine/core";
 import { useState } from "react";
+import { OpenLogResultKinds } from "../../src/contracts.js";
 import type { Localization } from "../../src/localization.js";
 import { usePlayback } from "../usePlayback";
 import { Conversation } from "./Conversation";
@@ -28,9 +29,9 @@ export const ReplayScreen = (props: ReplayScreenProps) => {
 
     try {
       const result = await window.caart.openLog();
-      if (result.kind === "error") {
+      if (result.kind === OpenLogResultKinds.error) {
         setError(result.message);
-      } else if (result.kind === "opened") {
+      } else if (result.kind === OpenLogResultKinds.opened) {
         setSessionName(result.name);
         dispatch({ type: "load", messages: result.messages });
       }

@@ -1,6 +1,6 @@
 import { createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
-import type { ReplayMessage } from "./contracts.js";
+import { Roles, type ReplayMessage } from "./contracts.js";
 
 export class InvalidLogLineError extends Error {
   constructor(readonly lineNumber: number) {
@@ -32,14 +32,14 @@ const readMessage = (value: unknown): ReplayMessage | undefined => {
   if (payload?.type !== "message" || !Array.isArray(payload.content)) return;
 
   const { role } = payload;
-  if (role !== "user" && role !== "assistant") return;
+  if (role !== Roles.user && role !== Roles.assistant) return;
 
   const parts: string[] = [];
   for (const value of payload.content) {
     const part = asRecord(value);
-    if (part?.type !== (role === "user" ? "input_text" : "output_text")) continue;
+    if (part?.type !== (role === Roles.user ? "input_text" : "output_text")) continue;
     if (typeof part.text !== "string" || !part.text.trim()) continue;
-    if (role === "user" && isSessionContext(part.text)) continue;
+    if (role === Roles.user && isSessionContext(part.text)) continue;
     parts.push(part.text);
   }
   if (parts.length === 0) return;
