@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
-import type { OpenLogResult } from "./contracts.js";
+import { OpenLogResultKinds, type OpenLogResult } from "./contracts.js";
 import { selectLocalization } from "./localization.js";
 import { InvalidLogLineError, readCodexLog } from "./session.js";
 
@@ -35,7 +35,7 @@ app.whenReady().then(async () => {
   ipcMain.handle("caart:open-log", async (event): Promise<OpenLogResult> => {
     const window = BrowserWindow.fromWebContents(event.sender);
     if (!window || event.senderFrame !== window.webContents.mainFrame) {
-      return { kind: "cancelled" };
+      return { kind: OpenLogResultKinds.cancelled };
     }
 
     const { language, text } = getLocalization();
@@ -46,20 +46,20 @@ app.whenReady().then(async () => {
         filters: [{ name: "JSONL", extensions: ["jsonl"] }],
         properties: ["openFile", "showHiddenFiles"],
       });
-      if (canceled || !filePaths[0]) return { kind: "cancelled" };
+      if (canceled || !filePaths[0]) return { kind: OpenLogResultKinds.cancelled };
 
       const filePath = filePaths[0];
       const messages = await readCodexLog(filePath);
       if (messages.length === 0) {
-        return { kind: "error", message: text.noMessages };
+        return { kind: OpenLogResultKinds.error, message: text.noMessages };
       }
-      return { kind: "opened", name: basename(filePath), messages };
+      return { kind: OpenLogResultKinds.opened, name: basename(filePath), messages };
     } catch (error) {
       const message =
         error instanceof InvalidLogLineError
           ? text.invalidLine.replace("{line}", error.lineNumber.toLocaleString(language))
           : text.openError;
-      return { kind: "error", message };
+      return { kind: OpenLogResultKinds.error, message };
     }
   });
 

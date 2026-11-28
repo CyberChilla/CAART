@@ -1,6 +1,6 @@
 import { Group, Paper, Stack, Text } from "@mantine/core";
 import { memo } from "react";
-import type { ReplayMessage } from "../../src/contracts.js";
+import { Roles, type ReplayMessage } from "../../src/contracts.js";
 
 interface ChatMessageProps {
   message: ReplayMessage;
@@ -10,7 +10,7 @@ interface ChatMessageProps {
 
 const ChatMessageView = (props: ChatMessageProps) => {
   const { message, userLabel, timeFormat } = props;
-  const isUser = message.role === "user";
+  const isUser = message.role === Roles.user;
   return (
     <Stack component="li" align={isUser ? "flex-end" : "flex-start"} gap={4}>
       <Group gap="xs" px={4}>

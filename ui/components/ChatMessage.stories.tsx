@@ -1,5 +1,6 @@
 import { Stack } from "@mantine/core";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Roles } from "../../src/contracts.js";
 import { ChatMessage } from "./ChatMessage";
 
 const timeFormat = new Intl.DateTimeFormat("ja", {
@@ -34,7 +35,7 @@ type Story = StoryObj<typeof meta>;
 export const User: Story = {
   args: {
     message: {
-      role: "user",
+      role: Roles.user,
       text: "README の起動手順を整理して。",
       timestamp: baseTimestamp,
     },
@@ -44,7 +45,7 @@ export const User: Story = {
 export const Assistant: Story = {
   args: {
     message: {
-      role: "assistant",
+      role: Roles.assistant,
       text: "初めて使う人が試せるように、必要な環境と起動コマンドを確認します。",
       timestamp: baseTimestamp + 2500,
     },
@@ -54,7 +55,7 @@ export const Assistant: Story = {
 export const WithoutTimestamp: Story = {
   args: {
     message: {
-      role: "assistant",
+      role: Roles.assistant,
       text: "タイムスタンプが含まれないメッセージの表示例です。",
       timestamp: null,
     },
@@ -64,7 +65,7 @@ export const WithoutTimestamp: Story = {
 export const Multiline: Story = {
   args: {
     message: {
-      role: "assistant",
+      role: Roles.assistant,
       text: "README に Node.js の要件と起動手順を追記しました。\n\n1. npm ci\n2. npm start",
       timestamp: baseTimestamp + 5000,
     },
