@@ -5,3 +5,6 @@ dist/
 # 手元のセッションログは Git に含めない
 *.jsonl
 !examples/demo.jsonl
+
+*storybook.log
+storybook-static
