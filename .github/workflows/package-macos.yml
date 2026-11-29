@@ -1,0 +1,61 @@
+name: Package macOS
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/package-macos.yml
+      - packaging/macos.yml
+      - electron-builder.yml
+      - package*.json
+      - tsconfig.json
+      - vite.config.mts
+      - src/**
+      - ui/**
+      - scripts/smoke-packaged.mjs
+      - examples/demo.jsonl
+
+permissions:
+  contents: read
+
+jobs:
+  dmg:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24.15.0
+          cache: npm
+      - run: npm ci
+      - name: Build the Apple Silicon disk image
+        env:
+          # This job signs with the ad-hoc identity below and has no release credentials.
+          CSC_FOR_PULL_REQUEST: "true"
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: >-
+          npm run package -- --mac --config packaging/macos.yml
+          -c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false
+      - name: Install from the disk image and replay a session
+        shell: bash
+        run: |
+          sw_vers
+          dmg=(artifacts/CAART-*-arm64.dmg)
+          mount_dir="$(mktemp -d)"
+          app_path="$RUNNER_TEMP/Applications/CAART.app"
+          mkdir -p "$(dirname "$app_path")"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount_dir" "${dmg[0]}"
+          trap 'hdiutil detach "$mount_dir"' EXIT
+          ditto "$mount_dir/CAART.app" "$app_path"
+          hdiutil detach "$mount_dir"
+          trap - EXIT
+          executable="$app_path/Contents/MacOS/CAART"
+          test "$(lipo -archs "$executable")" = arm64
+          codesign --verify --deep --strict "$app_path"
+          npm run smoke:package -- "$executable"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: caart-macos-arm64
+          path: artifacts/CAART-*-arm64.dmg
+          if-no-files-found: error
+          retention-days: 7

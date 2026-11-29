@@ -1,0 +1,6 @@
+appId: io.github.cyberchilla.caart
+artifactName: ${productName}-${version}-${arch}.${ext}
+directories:
+  output: artifacts
+files:
+  - dist/**/*

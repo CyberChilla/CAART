@@ -1,0 +1,60 @@
+name: Package Linux
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/package-linux.yml
+      - packaging/linux.yml
+      - electron-builder.yml
+      - package*.json
+      - tsconfig.json
+      - vite.config.mts
+      - src/**
+      - ui/**
+      - scripts/smoke-packaged.mjs
+      - examples/demo.jsonl
+
+permissions:
+  contents: read
+
+jobs:
+  deb:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24.15.0
+          cache: npm
+      - run: npm ci
+      - name: Build the amd64 Debian package
+        run: npm run package -- --linux --config packaging/linux.yml
+      - name: Check dependencies on a minimal Ubuntu image
+        run: |
+          docker run --rm --volume "$PWD/artifacts:/packages:ro" ubuntu:24.04 sh -eu -c '
+            apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update -qq
+            apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 \
+              install -qy --no-install-recommends /packages/CAART-*-amd64.deb
+            executable=$(readlink -f "$(command -v caart)")
+            dependencies=$(ldd "$executable")
+            if printf "%s\n" "$dependencies" | grep "not found"; then
+              exit 1
+            fi
+          '
+      - name: Install CAART and replay a session
+        run: |
+          cat /etc/os-release
+          package=(artifacts/CAART-*-amd64.deb)
+          dpkg-deb --field "${package[0]}" Package Version Architecture Depends
+          test "$(dpkg-deb --field "${package[0]}" Architecture)" = amd64
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update -qq
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 \
+            install -y --no-install-recommends "./${package[0]}" xvfb xauth
+          xvfb-run -a npm run smoke:package -- "$(command -v caart)"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: caart-linux-x64
+          path: artifacts/CAART-*-amd64.deb
+          if-no-files-found: error
+          retention-days: 7

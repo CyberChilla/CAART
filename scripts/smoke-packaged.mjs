@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { log } from "node:console";
+import { copyFile, mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, join, resolve } from "node:path";
+import process from "node:process";
+import { URL } from "node:url";
+import { _electron } from "playwright";
+
+const [executable, demoPath] = process.argv.slice(2);
+if (!executable || process.argv.length > 4) {
+  throw new Error("Usage: npm run smoke:package -- <packaged executable> [path to demo.jsonl]");
+}
+
+const metadata = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+const temporaryDirectory = await mkdtemp(join(tmpdir(), "caart-smoke-"));
+
+try {
+  const logPath = demoPath ? resolve(demoPath) : join(temporaryDirectory, "セッション ログ.jsonl");
+  if (!demoPath) await copyFile(new URL("../examples/demo.jsonl", import.meta.url), logPath);
+
+  const electron = await _electron.launch({
+    executablePath: resolve(executable),
+    args: [`--user-data-dir=${join(temporaryDirectory, "profile")}`],
+    chromiumSandbox: true,
+    timeout: 30_000,
+  });
+
+  try {
+    const { packaged, name, version, architecture } = await electron.evaluate(({ app }) => ({
+      packaged: app.isPackaged,
+      name: app.getName(),
+      version: app.getVersion(),
+      architecture: process.arch,
+    }));
+    assert.equal(packaged, true);
+    assert.equal(name, metadata.productName);
+    assert.equal(version, metadata.version);
+
+    const window = await electron.firstWindow({ timeout: 15_000 });
+    window.setDefaultTimeout(15_000);
+    await electron.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] });
+    }, logPath);
+
+    await window.getByRole("button", { name: /^(Open log|ログを開く)$/ }).click();
+    await window.getByText(basename(logPath), { exact: true }).waitFor();
+    await window.getByRole("button", { name: /^(Play|再生)$/ }).click();
+    await window.getByText("README の起動手順を整理して。", { exact: true }).waitFor();
+    await window
+      .getByText("README に Node.js の要件と起動手順を追記しました。", { exact: false })
+      .waitFor();
+    await window.getByRole("button", { name: /^(Play from the start|最初から再生)$/ }).waitFor();
+    assert.equal(await window.getByRole("progressbar").getAttribute("aria-valuenow"), "3");
+    log(`${name} ${version} (${process.platform}/${architecture}) replayed all 3 demo messages.`);
+  } finally {
+    await electron.close();
+  }
+} finally {
+  await rm(temporaryDirectory, { recursive: true, force: true, maxRetries: 5 });
+}

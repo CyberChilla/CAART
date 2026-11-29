@@ -1,5 +1,6 @@
 node_modules/
 dist/
+artifacts/
 .DS_Store
 
 # 手元のセッションログは Git に含めない
