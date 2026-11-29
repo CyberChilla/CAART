@@ -1,0 +1,9 @@
+extends: ./electron-builder.yml
+win:
+  target:
+    - target: nsis
+      arch: x64
+nsis:
+  oneClick: true
+  perMachine: false
+  differentialPackage: false

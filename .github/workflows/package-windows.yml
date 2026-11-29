@@ -1,0 +1,68 @@
+name: Package Windows
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/package-windows.yml
+      - packaging/windows.yml
+      - electron-builder.yml
+      - package*.json
+      - tsconfig.json
+      - vite.config.mts
+      - src/**
+      - ui/**
+      - scripts/smoke-packaged.mjs
+      - examples/demo.jsonl
+
+permissions:
+  contents: read
+
+jobs:
+  nsis:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24.15.0
+          cache: npm
+      - run: npm ci
+      - name: Build the x64 setup executable
+        run: npm run package -- --win --config packaging/windows.yml
+      - name: Install CAART and replay a session
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_OperatingSystem | Format-List Caption, Version, OSArchitecture
+          $version = node -p "require('./package.json').version"
+          $setup = (Resolve-Path "artifacts/CAART-$version-x64.exe").Path
+          $destination = Join-Path $env:RUNNER_TEMP 'CAART installation'
+          $installer = Start-Process -FilePath $setup -ArgumentList "/S /D=$destination" -Wait -PassThru
+          if ($installer.ExitCode -ne 0) {
+            throw "Installer exited with code $($installer.ExitCode)."
+          }
+          $executable = Join-Path $destination 'CAART.exe'
+          "CAART_INSTALLED_EXE=$executable" >> $env:GITHUB_ENV
+          npm run smoke:package -- $executable
+      - uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7.2.0
+        with:
+          distribution: Ubuntu-24.04
+          wsl-version: 2
+          use-cache: false
+      - name: Replay a log stored inside WSL
+        shell: pwsh
+        run: |
+          wsl --list --verbose
+          wsl --distribution Ubuntu-24.04 --exec /bin/true
+          if ($LASTEXITCODE -ne 0) {
+            throw 'Could not start the WSL distribution.'
+          }
+          $logPath = '\\wsl.localhost\Ubuntu-24.04\tmp\セッション ログ.jsonl'
+          Copy-Item -LiteralPath 'examples/demo.jsonl' -Destination $logPath
+          node scripts/smoke-packaged.mjs $env:CAART_INSTALLED_EXE $logPath
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: caart-windows-x64
+          path: artifacts/CAART-*-x64.exe
+          if-no-files-found: error
+          retention-days: 7
