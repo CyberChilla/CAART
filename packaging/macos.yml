@@ -1,0 +1,8 @@
+extends: ./electron-builder.yml
+mac:
+  category: public.app-category.developer-tools
+  target:
+    - target: dmg
+      arch: arm64
+dmg:
+  writeUpdateInfo: false
