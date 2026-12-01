@@ -13,18 +13,35 @@ export const PlaybackActions = {
   pause: "pause",
   tick: "tick",
   seek: "seek",
+  setSpeed: "setSpeed",
 } as const;
+
+export const PlaybackSpeeds = {
+  normal: 1,
+  double: 2,
+  quadruple: 4,
+} as const;
+
+export type PlaybackSpeed = (typeof PlaybackSpeeds)[keyof typeof PlaybackSpeeds];
+
+interface PlayingPhase {
+  readonly kind: typeof PlaybackPhases.playing;
+  readonly nextMessageAt: number;
+  readonly startedAt: number;
+  readonly elapsedDelay: number;
+}
 
 type PlaybackPhase =
   | { readonly kind: typeof PlaybackPhases.ready }
-  | { readonly kind: typeof PlaybackPhases.playing; readonly nextMessageAt: number }
-  | { readonly kind: typeof PlaybackPhases.paused; readonly remainingDelay: number }
+  | PlayingPhase
+  | { readonly kind: typeof PlaybackPhases.paused; readonly elapsedDelay: number }
   | { readonly kind: typeof PlaybackPhases.ended };
 
 export interface PlaybackState {
   readonly messages: readonly ReplayMessage[];
   readonly cursor: number;
   readonly seekRevision: number;
+  readonly speed: PlaybackSpeed;
   readonly phase: PlaybackPhase;
 }
 
@@ -35,12 +52,18 @@ export type PlaybackAction =
         typeof PlaybackActions.play | typeof PlaybackActions.pause | typeof PlaybackActions.tick;
       readonly now: number;
     }
-  | { readonly type: typeof PlaybackActions.seek; readonly cursor: number; readonly now: number };
+  | { readonly type: typeof PlaybackActions.seek; readonly cursor: number; readonly now: number }
+  | {
+      readonly type: typeof PlaybackActions.setSpeed;
+      readonly speed: PlaybackSpeed;
+      readonly now: number;
+    };
 
 export const initialPlaybackState: PlaybackState = {
   messages: [],
   cursor: 0,
   seekRevision: 0,
+  speed: PlaybackSpeeds.normal,
   phase: { kind: PlaybackPhases.ready },
 };
 
@@ -52,13 +75,25 @@ const messageDelay = (current: ReplayMessage, next: ReplayMessage): number => {
 const delayAtCursor = (messages: readonly ReplayMessage[], cursor: number): number =>
   cursor === 0 ? 0 : messageDelay(messages[cursor - 1], messages[cursor]);
 
-const playingPhase = (state: PlaybackState, cursor: number, now: number): PlaybackPhase => {
+const playingPhase = (
+  state: PlaybackState,
+  cursor: number,
+  now: number,
+  elapsedDelay = 0,
+): PlaybackPhase => {
   if (cursor >= state.messages.length) return { kind: PlaybackPhases.ended };
+  const remainingDelay = Math.max(0, delayAtCursor(state.messages, cursor) - elapsedDelay);
   return {
     kind: PlaybackPhases.playing,
-    nextMessageAt: now + delayAtCursor(state.messages, cursor),
+    nextMessageAt: now + remainingDelay / state.speed,
+    startedAt: now,
+    elapsedDelay,
   };
 };
+
+// Keep elapsed time in recorded milliseconds so changing speed only affects the remaining wait.
+const elapsedDelayAt = (phase: PlayingPhase, speed: PlaybackSpeed, now: number): number =>
+  phase.elapsedDelay + Math.max(0, now - phase.startedAt) * speed;
 
 const advanceToMessage = (state: PlaybackState, index: number, now: number): PlaybackState => ({
   ...state,
@@ -70,7 +105,7 @@ const seekPhase = (state: PlaybackState, cursor: number, now: number): PlaybackP
   if (state.phase.kind === PlaybackPhases.playing) return playingPhase(state, cursor, now);
   if (cursor === 0) return { kind: PlaybackPhases.ready };
   if (cursor === state.messages.length) return { kind: PlaybackPhases.ended };
-  return { kind: PlaybackPhases.paused, remainingDelay: delayAtCursor(state.messages, cursor) };
+  return { kind: PlaybackPhases.paused, elapsedDelay: 0 };
 };
 
 export const playbackReducer = (state: PlaybackState, action: PlaybackAction): PlaybackState => {
@@ -78,17 +113,14 @@ export const playbackReducer = (state: PlaybackState, action: PlaybackAction): P
 
   switch (action.type) {
     case PlaybackActions.load:
-      return { ...initialPlaybackState, messages: action.messages };
+      return { ...initialPlaybackState, messages: action.messages, speed: state.speed };
 
     case PlaybackActions.play:
       if (messages.length === 0 || phase.kind === PlaybackPhases.playing) return state;
       if (phase.kind === PlaybackPhases.paused) {
         return {
           ...state,
-          phase: {
-            kind: PlaybackPhases.playing,
-            nextMessageAt: action.now + phase.remainingDelay,
-          },
+          phase: playingPhase(state, state.cursor, action.now, phase.elapsedDelay),
         };
       }
       return advanceToMessage(state, 0, action.now);
@@ -99,7 +131,7 @@ export const playbackReducer = (state: PlaybackState, action: PlaybackAction): P
         ...state,
         phase: {
           kind: PlaybackPhases.paused,
-          remainingDelay: Math.max(0, phase.nextMessageAt - action.now),
+          elapsedDelay: elapsedDelayAt(phase, state.speed, action.now),
         },
       };
 
@@ -116,6 +148,21 @@ export const playbackReducer = (state: PlaybackState, action: PlaybackAction): P
         cursor,
         seekRevision: state.seekRevision + 1,
         phase: seekPhase(state, cursor, action.now),
+      };
+    }
+
+    case PlaybackActions.setSpeed: {
+      if (state.speed === action.speed) return state;
+      const next = { ...state, speed: action.speed };
+      if (phase.kind !== PlaybackPhases.playing) return next;
+      return {
+        ...next,
+        phase: playingPhase(
+          next,
+          state.cursor,
+          action.now,
+          elapsedDelayAt(phase, state.speed, action.now),
+        ),
       };
     }
   }

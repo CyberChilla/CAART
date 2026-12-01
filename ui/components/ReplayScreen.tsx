@@ -19,7 +19,7 @@ export const ReplayScreen = (props: ReplayScreenProps) => {
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState("");
 
-  const { phase, cursor, messages, seekRevision } = playback;
+  const { phase, cursor, messages, seekRevision, speed } = playback;
   const idleAction = phase.kind === PlaybackPhases.ended ? "replay" : "play";
   const action = phase.kind === PlaybackPhases.playing ? "pause" : idleAction;
 
@@ -75,11 +75,15 @@ export const ReplayScreen = (props: ReplayScreenProps) => {
         action={action}
         shown={cursor}
         total={messages.length}
+        speed={speed}
         disabled={opening || messages.length === 0}
         localization={localization}
         onToggle={togglePlayback}
         onSeek={(cursor) =>
           dispatch({ type: PlaybackActions.seek, cursor, now: performance.now() })
+        }
+        onSpeedChange={(speed) =>
+          dispatch({ type: PlaybackActions.setSpeed, speed, now: performance.now() })
         }
       />
     </Stack>

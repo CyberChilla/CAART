@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
 import { selectLocalization } from "../../src/localization.js";
+import { PlaybackSpeeds } from "../../src/playback.mjs";
 import { PlaybackControls } from "./PlaybackControls";
 
 const ja = selectLocalization(["ja"]);
@@ -16,8 +17,10 @@ const meta = {
   args: {
     localization: ja,
     disabled: false,
+    speed: PlaybackSpeeds.normal,
     onToggle: fn(),
     onSeek: fn(),
+    onSpeedChange: fn(),
   },
 } satisfies Meta<typeof PlaybackControls>;
 
@@ -38,6 +41,7 @@ export const Playing: Story = {
     action: "pause",
     shown: 2,
     total: 3,
+    speed: PlaybackSpeeds.double,
   },
 };
 

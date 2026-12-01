@@ -1,6 +1,7 @@
-import { ActionIcon, Box, Group, Slider, Text } from "@mantine/core";
+import { ActionIcon, Box, Group, SegmentedControl, Slider, Stack, Text } from "@mantine/core";
 import { IconPlayerPauseFilled, IconPlayerPlayFilled, IconReload } from "@tabler/icons-react";
 import type { Localization } from "../../src/localization.js";
+import { PlaybackSpeeds, type PlaybackSpeed } from "../../src/playback.mjs";
 
 const icons = {
   play: IconPlayerPlayFilled,
@@ -8,18 +9,23 @@ const icons = {
   replay: IconReload,
 };
 
+const speedOptions = Object.values(PlaybackSpeeds).map((value) => ({ value, label: `${value}×` }));
+
 interface PlaybackControlsProps {
   action: keyof typeof icons;
   shown: number;
   total: number;
+  speed: PlaybackSpeed;
   disabled: boolean;
   localization: Localization;
   onToggle: () => void;
   onSeek: (cursor: number) => void;
+  onSpeedChange: (speed: PlaybackSpeed) => void;
 }
 
 export const PlaybackControls = (props: PlaybackControlsProps) => {
-  const { action, shown, total, disabled, localization, onToggle, onSeek } = props;
+  const { action, shown, total, speed, disabled, localization, onToggle, onSeek, onSpeedChange } =
+    props;
   const { language, text } = localization;
   const numberFormat = new Intl.NumberFormat(language);
   const shownText = numberFormat.format(shown);
@@ -31,33 +37,45 @@ export const PlaybackControls = (props: PlaybackControlsProps) => {
 
   return (
     <Box component="footer" bg="white" px="xl" py="sm">
-      <Group w="100%" maw={736} mx="auto" wrap="nowrap">
-        <ActionIcon
-          type="button"
-          aria-label={text[action]}
-          title={text[action]}
-          disabled={disabled}
-          onClick={onToggle}
-        >
-          <Icon size={18} aria-hidden="true" />
-        </ActionIcon>
-        <Slider
-          flex={1}
-          color="indigo"
-          size="sm"
-          min={0}
-          max={total || 1}
-          value={shown}
-          disabled={disabled}
-          label={null}
-          thumbLabel={text.position}
-          thumbValueText={progressText}
-          onChange={onSeek}
-        />
-        <Text size="sm" c="gray.7" aria-hidden="true" style={{ whiteSpace: "nowrap" }}>
-          {shownText} / {totalText}
-        </Text>
-      </Group>
+      <Stack w="100%" maw={736} mx="auto" gap="xs">
+        <Group wrap="nowrap">
+          <ActionIcon
+            type="button"
+            aria-label={text[action]}
+            title={text[action]}
+            disabled={disabled}
+            onClick={onToggle}
+          >
+            <Icon size={18} aria-hidden="true" />
+          </ActionIcon>
+          <Slider
+            flex={1}
+            color="indigo"
+            size="sm"
+            min={0}
+            max={total || 1}
+            value={shown}
+            disabled={disabled}
+            label={null}
+            thumbLabel={text.position}
+            thumbValueText={progressText}
+            onChange={onSeek}
+          />
+          <Text size="sm" c="gray.7" aria-hidden="true" style={{ whiteSpace: "nowrap" }}>
+            {shownText} / {totalText}
+          </Text>
+        </Group>
+        <Group>
+          <SegmentedControl
+            aria-label={text.speed}
+            size="xs"
+            data={speedOptions}
+            value={speed}
+            disabled={disabled}
+            onChange={onSpeedChange}
+          />
+        </Group>
+      </Stack>
     </Box>
   );
 };

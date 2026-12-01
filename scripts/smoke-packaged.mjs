@@ -52,6 +52,11 @@ try {
     await timeline.press("Home");
     assert.equal(await timeline.getAttribute("aria-valuenow"), "0");
 
+    const speed = window.getByRole("radiogroup", { name: /^(Playback speed|再生速度)$/ });
+    assert.equal(await speed.getByRole("radio", { name: "1×" }).isChecked(), true);
+    await speed.getByText("4×", { exact: true }).click();
+    assert.equal(await speed.getByRole("radio", { name: "4×" }).isChecked(), true);
+
     await window.getByRole("button", { name: /^(Play|再生)$/ }).click();
     await window.getByText("README の起動手順を整理して。", { exact: true }).waitFor();
     await window

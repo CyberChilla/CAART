@@ -5,6 +5,7 @@ import {
   initialPlaybackState,
   PlaybackActions,
   PlaybackPhases,
+  PlaybackSpeeds,
   playbackReducer,
 } from "./playback.mts";
 
@@ -62,4 +63,46 @@ test("seeks to both ends without starting playback", () => {
     playbackReducer(initialPlaybackState, { type: PlaybackActions.seek, cursor: 1, now: 0 }),
     initialPlaybackState,
   );
+});
+
+test("changes speed during playback using only the remaining interval", () => {
+  const playing = playbackReducer(load(), { type: PlaybackActions.play, now: 0 });
+  const faster = playbackReducer(playing, {
+    type: PlaybackActions.setSpeed,
+    speed: PlaybackSpeeds.double,
+    now: 400,
+  });
+  assert.equal(faster.cursor, 1);
+  assert.equal(playbackReducer(faster, { type: PlaybackActions.tick, now: 699 }), faster);
+
+  const fasterAgain = playbackReducer(faster, {
+    type: PlaybackActions.setSpeed,
+    speed: PlaybackSpeeds.quadruple,
+    now: 600,
+  });
+  assert.equal(playbackReducer(fasterAgain, { type: PlaybackActions.tick, now: 649 }), fasterAgain);
+  const advanced = playbackReducer(fasterAgain, { type: PlaybackActions.tick, now: 650 });
+  assert.equal(advanced.cursor, 2);
+  assert.equal(playbackReducer(advanced, { type: PlaybackActions.tick, now: 650 }), advanced);
+  assert.equal(playbackReducer(advanced, { type: PlaybackActions.tick, now: 1400 }).cursor, 3);
+});
+
+test("changes speed while paused without counting paused time", () => {
+  const playing = playbackReducer(load(), { type: PlaybackActions.play, now: 0 });
+  const paused = playbackReducer(playing, { type: PlaybackActions.pause, now: 200 });
+  const faster = playbackReducer(paused, {
+    type: PlaybackActions.setSpeed,
+    speed: PlaybackSpeeds.quadruple,
+    now: 5000,
+  });
+  assert.equal(faster.cursor, 1);
+  assert.equal(faster.phase.kind, PlaybackPhases.paused);
+
+  const resumed = playbackReducer(faster, { type: PlaybackActions.play, now: 10_000 });
+  assert.equal(playbackReducer(resumed, { type: PlaybackActions.tick, now: 10_199 }), resumed);
+  assert.equal(playbackReducer(resumed, { type: PlaybackActions.tick, now: 10_200 }).cursor, 2);
+
+  const reloaded = playbackReducer(resumed, { type: PlaybackActions.load, messages });
+  assert.equal(reloaded.speed, PlaybackSpeeds.quadruple);
+  assert.equal(reloaded.cursor, 0);
 });
