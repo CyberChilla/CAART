@@ -1,25 +1,70 @@
 import type { ReplayMessage } from "./contracts.js";
 
+export const PlaybackPhases = {
+  ready: "ready",
+  playing: "playing",
+  paused: "paused",
+  ended: "ended",
+} as const;
+
+export const PlaybackActions = {
+  load: "load",
+  play: "play",
+  pause: "pause",
+  tick: "tick",
+  seek: "seek",
+  setSpeed: "setSpeed",
+} as const;
+
+export const PlaybackSpeeds = {
+  normal: 1,
+  double: 2,
+  quadruple: 4,
+} as const;
+
+export type PlaybackSpeed = (typeof PlaybackSpeeds)[keyof typeof PlaybackSpeeds];
+
+interface PlayingPhase {
+  readonly kind: typeof PlaybackPhases.playing;
+  readonly nextMessageAt: number;
+  readonly startedAt: number;
+  readonly elapsedDelay: number;
+}
+
 type PlaybackPhase =
-  | { readonly kind: "ready" }
-  | { readonly kind: "playing"; readonly nextMessageAt: number }
-  | { readonly kind: "paused"; readonly remainingDelay: number }
-  | { readonly kind: "ended" };
+  | { readonly kind: typeof PlaybackPhases.ready }
+  | PlayingPhase
+  | { readonly kind: typeof PlaybackPhases.paused; readonly elapsedDelay: number }
+  | { readonly kind: typeof PlaybackPhases.ended };
 
 export interface PlaybackState {
   readonly messages: readonly ReplayMessage[];
   readonly cursor: number;
+  readonly seekRevision: number;
+  readonly speed: PlaybackSpeed;
   readonly phase: PlaybackPhase;
 }
 
 export type PlaybackAction =
-  | { readonly type: "load"; readonly messages: readonly ReplayMessage[] }
-  | { readonly type: "play" | "pause" | "tick"; readonly now: number };
+  | { readonly type: typeof PlaybackActions.load; readonly messages: readonly ReplayMessage[] }
+  | {
+      readonly type:
+        typeof PlaybackActions.play | typeof PlaybackActions.pause | typeof PlaybackActions.tick;
+      readonly now: number;
+    }
+  | { readonly type: typeof PlaybackActions.seek; readonly cursor: number; readonly now: number }
+  | {
+      readonly type: typeof PlaybackActions.setSpeed;
+      readonly speed: PlaybackSpeed;
+      readonly now: number;
+    };
 
 export const initialPlaybackState: PlaybackState = {
   messages: [],
   cursor: 0,
-  phase: { kind: "ready" },
+  seekRevision: 0,
+  speed: PlaybackSpeeds.normal,
+  phase: { kind: PlaybackPhases.ready },
 };
 
 const messageDelay = (current: ReplayMessage, next: ReplayMessage): number => {
@@ -27,44 +72,98 @@ const messageDelay = (current: ReplayMessage, next: ReplayMessage): number => {
   return Math.max(0, next.timestamp - current.timestamp);
 };
 
-const advanceToMessage = (state: PlaybackState, index: number, now: number): PlaybackState => {
-  const cursor = index + 1;
-  const next = state.messages[cursor];
+const delayAtCursor = (messages: readonly ReplayMessage[], cursor: number): number =>
+  cursor === 0 ? 0 : messageDelay(messages[cursor - 1], messages[cursor]);
+
+const playingPhase = (
+  state: PlaybackState,
+  cursor: number,
+  now: number,
+  elapsedDelay = 0,
+): PlaybackPhase => {
+  if (cursor >= state.messages.length) return { kind: PlaybackPhases.ended };
+  const remainingDelay = Math.max(0, delayAtCursor(state.messages, cursor) - elapsedDelay);
   return {
-    ...state,
-    cursor,
-    phase: next
-      ? { kind: "playing", nextMessageAt: now + messageDelay(state.messages[index], next) }
-      : { kind: "ended" },
+    kind: PlaybackPhases.playing,
+    nextMessageAt: now + remainingDelay / state.speed,
+    startedAt: now,
+    elapsedDelay,
   };
+};
+
+// Keep elapsed time in recorded milliseconds so changing speed only affects the remaining wait.
+const elapsedDelayAt = (phase: PlayingPhase, speed: PlaybackSpeed, now: number): number =>
+  phase.elapsedDelay + Math.max(0, now - phase.startedAt) * speed;
+
+const advanceToMessage = (state: PlaybackState, index: number, now: number): PlaybackState => ({
+  ...state,
+  cursor: index + 1,
+  phase: playingPhase(state, index + 1, now),
+});
+
+const seekPhase = (state: PlaybackState, cursor: number, now: number): PlaybackPhase => {
+  if (state.phase.kind === PlaybackPhases.playing) return playingPhase(state, cursor, now);
+  if (cursor === 0) return { kind: PlaybackPhases.ready };
+  if (cursor === state.messages.length) return { kind: PlaybackPhases.ended };
+  return { kind: PlaybackPhases.paused, elapsedDelay: 0 };
 };
 
 export const playbackReducer = (state: PlaybackState, action: PlaybackAction): PlaybackState => {
   const { phase, messages } = state;
 
   switch (action.type) {
-    case "load":
-      return { ...initialPlaybackState, messages: action.messages };
+    case PlaybackActions.load:
+      return { ...initialPlaybackState, messages: action.messages, speed: state.speed };
 
-    case "play":
-      if (messages.length === 0 || phase.kind === "playing") return state;
-      if (phase.kind === "paused") {
+    case PlaybackActions.play:
+      if (messages.length === 0 || phase.kind === PlaybackPhases.playing) return state;
+      if (phase.kind === PlaybackPhases.paused) {
         return {
           ...state,
-          phase: { kind: "playing", nextMessageAt: action.now + phase.remainingDelay },
+          phase: playingPhase(state, state.cursor, action.now, phase.elapsedDelay),
         };
       }
       return advanceToMessage(state, 0, action.now);
 
-    case "pause":
-      if (phase.kind !== "playing") return state;
+    case PlaybackActions.pause:
+      if (phase.kind !== PlaybackPhases.playing) return state;
       return {
         ...state,
-        phase: { kind: "paused", remainingDelay: Math.max(0, phase.nextMessageAt - action.now) },
+        phase: {
+          kind: PlaybackPhases.paused,
+          elapsedDelay: elapsedDelayAt(phase, state.speed, action.now),
+        },
       };
 
-    case "tick":
-      if (phase.kind !== "playing" || action.now < phase.nextMessageAt) return state;
+    case PlaybackActions.tick:
+      if (phase.kind !== PlaybackPhases.playing || action.now < phase.nextMessageAt) return state;
       return advanceToMessage(state, state.cursor, action.now);
+
+    case PlaybackActions.seek: {
+      if (!Number.isInteger(action.cursor)) return state;
+      const cursor = Math.max(0, Math.min(action.cursor, messages.length));
+      if (cursor === state.cursor) return state;
+      return {
+        ...state,
+        cursor,
+        seekRevision: state.seekRevision + 1,
+        phase: seekPhase(state, cursor, action.now),
+      };
+    }
+
+    case PlaybackActions.setSpeed: {
+      if (state.speed === action.speed) return state;
+      const next = { ...state, speed: action.speed };
+      if (phase.kind !== PlaybackPhases.playing) return next;
+      return {
+        ...next,
+        phase: playingPhase(
+          next,
+          state.cursor,
+          action.now,
+          elapsedDelayAt(phase, state.speed, action.now),
+        ),
+      };
+    }
   }
 };

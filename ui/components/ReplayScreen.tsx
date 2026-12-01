@@ -2,6 +2,7 @@ import { Alert, Divider, Stack } from "@mantine/core";
 import { useState } from "react";
 import { OpenLogResultKinds } from "../../src/contracts.js";
 import type { Localization } from "../../src/localization.js";
+import { PlaybackActions, PlaybackPhases } from "../../src/playback.mjs";
 import { usePlayback } from "../usePlayback";
 import { Conversation } from "./Conversation";
 import { PlaybackControls } from "./PlaybackControls";
@@ -18,12 +19,12 @@ export const ReplayScreen = (props: ReplayScreenProps) => {
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState("");
 
-  const { phase, cursor, messages } = playback;
-  const idleAction = phase.kind === "ended" ? "replay" : "play";
-  const action = phase.kind === "playing" ? "pause" : idleAction;
+  const { phase, cursor, messages, seekRevision, speed } = playback;
+  const idleAction = phase.kind === PlaybackPhases.ended ? "replay" : "play";
+  const action = phase.kind === PlaybackPhases.playing ? "pause" : idleAction;
 
   const openLog = async (): Promise<void> => {
-    dispatch({ type: "pause", now: performance.now() });
+    dispatch({ type: PlaybackActions.pause, now: performance.now() });
     setOpening(true);
     setError("");
 
@@ -33,7 +34,7 @@ export const ReplayScreen = (props: ReplayScreenProps) => {
         setError(result.message);
       } else if (result.kind === OpenLogResultKinds.opened) {
         setSessionName(result.name);
-        dispatch({ type: "load", messages: result.messages });
+        dispatch({ type: PlaybackActions.load, messages: result.messages });
       }
     } catch {
       setError(localization.text.openError);
@@ -43,7 +44,10 @@ export const ReplayScreen = (props: ReplayScreenProps) => {
   };
 
   const togglePlayback = (): void => {
-    dispatch({ type: action === "pause" ? "pause" : "play", now: performance.now() });
+    dispatch({
+      type: phase.kind === PlaybackPhases.playing ? PlaybackActions.pause : PlaybackActions.play,
+      now: performance.now(),
+    });
   };
 
   return (
@@ -60,15 +64,27 @@ export const ReplayScreen = (props: ReplayScreenProps) => {
           {error}
         </Alert>
       )}
-      <Conversation messages={messages} shown={cursor} localization={localization} />
+      <Conversation
+        messages={messages}
+        shown={cursor}
+        seekRevision={seekRevision}
+        localization={localization}
+      />
       <Divider />
       <PlaybackControls
         action={action}
         shown={cursor}
         total={messages.length}
+        speed={speed}
         disabled={opening || messages.length === 0}
         localization={localization}
         onToggle={togglePlayback}
+        onSeek={(cursor) =>
+          dispatch({ type: PlaybackActions.seek, cursor, now: performance.now() })
+        }
+        onSpeedChange={(speed) =>
+          dispatch({ type: PlaybackActions.setSpeed, speed, now: performance.now() })
+        }
       />
     </Stack>
   );

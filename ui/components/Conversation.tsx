@@ -7,15 +7,16 @@ import { ChatMessage } from "./ChatMessage";
 interface ConversationProps {
   messages: readonly ReplayMessage[];
   shown: number;
+  seekRevision: number;
   localization: Localization;
 }
 
 export const Conversation = (props: ConversationProps) => {
-  const { messages, shown, localization } = props;
+  const { messages, shown, seekRevision, localization } = props;
   const { language, text } = localization;
   const viewport = useRef<HTMLDivElement>(null);
   const followLatest = useRef(true);
-  const previousCount = useRef(0);
+  const previousPosition = useRef({ shown: 0, seekRevision: 0 });
   const timeFormat = useMemo(
     () =>
       new Intl.DateTimeFormat(language, {
@@ -27,12 +28,14 @@ export const Conversation = (props: ConversationProps) => {
   );
 
   useLayoutEffect(() => {
-    if (shown < previousCount.current) followLatest.current = true;
-    previousCount.current = shown;
+    const previous = previousPosition.current;
+    if (shown < previous.shown || seekRevision !== previous.seekRevision)
+      followLatest.current = true;
+    previousPosition.current = { shown, seekRevision };
     if (followLatest.current && viewport.current) {
       viewport.current.scrollTop = viewport.current.scrollHeight;
     }
-  }, [shown]);
+  }, [shown, seekRevision]);
 
   const trackScroll = ({ y }: { y: number }): void => {
     const element = viewport.current;

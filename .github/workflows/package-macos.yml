@@ -1,18 +1,9 @@
 name: Package macOS
 
 on:
-  pull_request:
-    paths:
-      - .github/workflows/package-macos.yml
-      - packaging/macos.yml
-      - electron-builder.yml
-      - package*.json
-      - tsconfig.json
-      - vite.config.mts
-      - src/**
-      - ui/**
-      - scripts/smoke-packaged.mjs
-      - examples/demo.jsonl
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -30,8 +21,6 @@ jobs:
       - run: npm ci
       - name: Build the Apple Silicon disk image
         env:
-          # This job signs with the ad-hoc identity below and has no release credentials.
-          CSC_FOR_PULL_REQUEST: "true"
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: >-
           npm run package -- --mac --config packaging/macos.yml

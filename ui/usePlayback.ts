@@ -1,5 +1,10 @@
 import { useEffect, useReducer } from "react";
-import { initialPlaybackState, playbackReducer } from "../src/playback.mjs";
+import {
+  initialPlaybackState,
+  PlaybackActions,
+  PlaybackPhases,
+  playbackReducer,
+} from "../src/playback.mjs";
 
 const scheduleTick = (deadline: number, onTick: (now: number) => void): (() => void) => {
   const timer: { id?: number } = {};
@@ -29,8 +34,10 @@ export const usePlayback = () => {
   const { phase } = state;
 
   useEffect(() => {
-    if (phase.kind === "playing") {
-      return scheduleTick(phase.nextMessageAt, (now) => dispatch({ type: "tick", now }));
+    if (phase.kind === PlaybackPhases.playing) {
+      return scheduleTick(phase.nextMessageAt, (now) =>
+        dispatch({ type: PlaybackActions.tick, now }),
+      );
     }
   }, [phase]);
 
