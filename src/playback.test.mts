@@ -106,3 +106,86 @@ test("changes speed while paused without counting paused time", () => {
   assert.equal(reloaded.speed, PlaybackSpeeds.quadruple);
   assert.equal(reloaded.cursor, 0);
 });
+
+for (const speed of Object.values(PlaybackSpeeds)) {
+  test(`caps long gaps independently of playback speed at ${speed}×`, () => {
+    const configured = playbackReducer(load(), { type: PlaybackActions.setSpeed, speed, now: 0 });
+    const skipEnabled = playbackReducer(configured, {
+      type: PlaybackActions.setSkipIdleGaps,
+      skipIdleGaps: true,
+      now: 0,
+    });
+    const playing = playbackReducer(skipEnabled, { type: PlaybackActions.play, now: 0 });
+    const secondAt = 1000 / speed;
+    assert.equal(
+      playbackReducer(playing, { type: PlaybackActions.tick, now: secondAt - 1 }),
+      playing,
+    );
+    const gap = playbackReducer(playing, { type: PlaybackActions.tick, now: secondAt });
+    assert.equal(gap.cursor, 2);
+
+    const skipDisabled = playbackReducer(gap, {
+      type: PlaybackActions.setSkipIdleGaps,
+      skipIdleGaps: false,
+      now: 1500 / speed,
+    });
+    assert.equal(skipDisabled.cursor, 2);
+    assert.equal(skipDisabled.speed, speed);
+    assert.equal(skipDisabled.messages, messages);
+    assert.equal(
+      playbackReducer(skipDisabled, { type: PlaybackActions.tick, now: 4000 / speed - 1 }),
+      skipDisabled,
+    );
+    assert.equal(
+      playbackReducer(skipDisabled, { type: PlaybackActions.tick, now: 4000 / speed }).cursor,
+      3,
+    );
+
+    const shortened = playbackReducer(skipDisabled, {
+      type: PlaybackActions.setSkipIdleGaps,
+      skipIdleGaps: true,
+      now: 2000 / speed,
+    });
+    assert.equal(shortened.cursor, 2);
+    assert.equal(
+      playbackReducer(shortened, { type: PlaybackActions.tick, now: 3000 / speed - 1 }),
+      shortened,
+    );
+    assert.equal(
+      playbackReducer(shortened, { type: PlaybackActions.tick, now: 3000 / speed }).cursor,
+      3,
+    );
+  });
+}
+
+test("preserves the elapsed interval when toggling idle skipping while paused", () => {
+  const playing = playbackReducer(load(), { type: PlaybackActions.play, now: 0 });
+  const gap = playbackReducer(playing, { type: PlaybackActions.tick, now: 1000 });
+  const paused = playbackReducer(gap, { type: PlaybackActions.pause, now: 3500 });
+  const enabled = playbackReducer(paused, {
+    type: PlaybackActions.setSkipIdleGaps,
+    skipIdleGaps: true,
+    now: 4000,
+  });
+  assert.equal(enabled.cursor, 2);
+  assert.equal(enabled.phase.kind, PlaybackPhases.paused);
+  assert.equal(playbackReducer(enabled, { type: PlaybackActions.tick, now: 6000 }), enabled);
+  const resumedWithSkip = playbackReducer(enabled, { type: PlaybackActions.play, now: 10_000 });
+  assert.equal(
+    playbackReducer(resumedWithSkip, { type: PlaybackActions.tick, now: 10_000 }).cursor,
+    3,
+  );
+
+  const disabled = playbackReducer(enabled, {
+    type: PlaybackActions.setSkipIdleGaps,
+    skipIdleGaps: false,
+    now: 8000,
+  });
+  const resumed = playbackReducer(disabled, { type: PlaybackActions.play, now: 10_000 });
+  assert.equal(playbackReducer(resumed, { type: PlaybackActions.tick, now: 10_499 }), resumed);
+  assert.equal(playbackReducer(resumed, { type: PlaybackActions.tick, now: 10_500 }).cursor, 3);
+  assert.equal(
+    playbackReducer(enabled, { type: PlaybackActions.load, messages }).skipIdleGaps,
+    true,
+  );
+});

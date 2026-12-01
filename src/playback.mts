@@ -14,6 +14,7 @@ export const PlaybackActions = {
   tick: "tick",
   seek: "seek",
   setSpeed: "setSpeed",
+  setSkipIdleGaps: "setSkipIdleGaps",
 } as const;
 
 export const PlaybackSpeeds = {
@@ -42,6 +43,7 @@ export interface PlaybackState {
   readonly cursor: number;
   readonly seekRevision: number;
   readonly speed: PlaybackSpeed;
+  readonly skipIdleGaps: boolean;
   readonly phase: PlaybackPhase;
 }
 
@@ -57,6 +59,11 @@ export type PlaybackAction =
       readonly type: typeof PlaybackActions.setSpeed;
       readonly speed: PlaybackSpeed;
       readonly now: number;
+    }
+  | {
+      readonly type: typeof PlaybackActions.setSkipIdleGaps;
+      readonly skipIdleGaps: boolean;
+      readonly now: number;
     };
 
 export const initialPlaybackState: PlaybackState = {
@@ -64,6 +71,7 @@ export const initialPlaybackState: PlaybackState = {
   cursor: 0,
   seekRevision: 0,
   speed: PlaybackSpeeds.normal,
+  skipIdleGaps: false,
   phase: { kind: PlaybackPhases.ready },
 };
 
@@ -75,6 +83,8 @@ const messageDelay = (current: ReplayMessage, next: ReplayMessage): number => {
 const delayAtCursor = (messages: readonly ReplayMessage[], cursor: number): number =>
   cursor === 0 ? 0 : messageDelay(messages[cursor - 1], messages[cursor]);
 
+const maxIdleGap = 2000;
+
 const playingPhase = (
   state: PlaybackState,
   cursor: number,
@@ -82,7 +92,9 @@ const playingPhase = (
   elapsedDelay = 0,
 ): PlaybackPhase => {
   if (cursor >= state.messages.length) return { kind: PlaybackPhases.ended };
-  const remainingDelay = Math.max(0, delayAtCursor(state.messages, cursor) - elapsedDelay);
+  const recordedDelay = delayAtCursor(state.messages, cursor);
+  const delay = state.skipIdleGaps ? Math.min(recordedDelay, maxIdleGap) : recordedDelay;
+  const remainingDelay = Math.max(0, delay - elapsedDelay);
   return {
     kind: PlaybackPhases.playing,
     nextMessageAt: now + remainingDelay / state.speed,
@@ -113,7 +125,12 @@ export const playbackReducer = (state: PlaybackState, action: PlaybackAction): P
 
   switch (action.type) {
     case PlaybackActions.load:
-      return { ...initialPlaybackState, messages: action.messages, speed: state.speed };
+      return {
+        ...initialPlaybackState,
+        messages: action.messages,
+        speed: state.speed,
+        skipIdleGaps: state.skipIdleGaps,
+      };
 
     case PlaybackActions.play:
       if (messages.length === 0 || phase.kind === PlaybackPhases.playing) return state;
@@ -151,9 +168,13 @@ export const playbackReducer = (state: PlaybackState, action: PlaybackAction): P
       };
     }
 
-    case PlaybackActions.setSpeed: {
-      if (state.speed === action.speed) return state;
-      const next = { ...state, speed: action.speed };
+    case PlaybackActions.setSpeed:
+    case PlaybackActions.setSkipIdleGaps: {
+      const speed = action.type === PlaybackActions.setSpeed ? action.speed : state.speed;
+      const skipIdleGaps =
+        action.type === PlaybackActions.setSkipIdleGaps ? action.skipIdleGaps : state.skipIdleGaps;
+      if (state.speed === speed && state.skipIdleGaps === skipIdleGaps) return state;
+      const next = { ...state, speed, skipIdleGaps };
       if (phase.kind !== PlaybackPhases.playing) return next;
       return {
         ...next,

@@ -57,6 +57,12 @@ try {
     await speed.getByText("4×", { exact: true }).click();
     assert.equal(await speed.getByRole("radio", { name: "4×" }).isChecked(), true);
 
+    const skip = window.getByRole("switch", { name: /^(Skip long waits|長い待ち時間をスキップ)$/ });
+    assert.equal(await skip.isChecked(), false);
+    await skip.check();
+    assert.equal(await skip.isChecked(), true);
+    assert.equal(await speed.getByRole("radio", { name: "4×" }).isChecked(), true);
+
     await window.getByRole("button", { name: /^(Play|再生)$/ }).click();
     await window.getByText("README の起動手順を整理して。", { exact: true }).waitFor();
     await window
