@@ -1,4 +1,4 @@
-import { ActionIcon, Box, Group, Progress, Text } from "@mantine/core";
+import { ActionIcon, Box, Group, Slider, Text } from "@mantine/core";
 import { IconPlayerPauseFilled, IconPlayerPlayFilled, IconReload } from "@tabler/icons-react";
 import type { Localization } from "../../src/localization.js";
 
@@ -15,10 +15,11 @@ interface PlaybackControlsProps {
   disabled: boolean;
   localization: Localization;
   onToggle: () => void;
+  onSeek: (cursor: number) => void;
 }
 
 export const PlaybackControls = (props: PlaybackControlsProps) => {
-  const { action, shown, total, disabled, localization, onToggle } = props;
+  const { action, shown, total, disabled, localization, onToggle, onSeek } = props;
   const { language, text } = localization;
   const numberFormat = new Intl.NumberFormat(language);
   const shownText = numberFormat.format(shown);
@@ -40,17 +41,19 @@ export const PlaybackControls = (props: PlaybackControlsProps) => {
         >
           <Icon size={18} aria-hidden="true" />
         </ActionIcon>
-        <Progress.Root
+        <Slider
           flex={1}
-          role="progressbar"
-          aria-label={text.progress}
-          aria-valuemin={0}
-          aria-valuemax={total || 1}
-          aria-valuenow={shown}
-          aria-valuetext={progressText}
-        >
-          <Progress.Section value={total > 0 ? (shown / total) * 100 : 0} withAria={false} />
-        </Progress.Root>
+          color="indigo"
+          size="sm"
+          min={0}
+          max={total || 1}
+          value={shown}
+          disabled={disabled}
+          label={null}
+          thumbLabel={text.position}
+          thumbValueText={progressText}
+          onChange={onSeek}
+        />
         <Text size="sm" c="gray.7" aria-hidden="true" style={{ whiteSpace: "nowrap" }}>
           {shownText} / {totalText}
         </Text>

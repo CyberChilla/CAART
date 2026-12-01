@@ -17,6 +17,7 @@ const meta = {
     localization: ja,
     disabled: false,
     onToggle: fn(),
+    onSeek: fn(),
   },
 } satisfies Meta<typeof PlaybackControls>;
 

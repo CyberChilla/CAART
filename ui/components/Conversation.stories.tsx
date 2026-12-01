@@ -41,6 +41,7 @@ const meta = {
   ],
   args: {
     localization: ja,
+    seekRevision: 0,
   },
 } satisfies Meta<typeof Conversation>;
 

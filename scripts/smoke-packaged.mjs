@@ -45,13 +45,20 @@ try {
 
     await window.getByRole("button", { name: /^(Open log|ログを開く)$/ }).click();
     await window.getByText(basename(logPath), { exact: true }).waitFor();
+    const timeline = window.getByRole("slider", { name: /^(Playback position|再生位置)$/ });
+    await timeline.press("End");
+    assert.equal(await timeline.getAttribute("aria-valuenow"), "3");
+    await window.getByRole("button", { name: /^(Play from the start|最初から再生)$/ }).waitFor();
+    await timeline.press("Home");
+    assert.equal(await timeline.getAttribute("aria-valuenow"), "0");
+
     await window.getByRole("button", { name: /^(Play|再生)$/ }).click();
     await window.getByText("README の起動手順を整理して。", { exact: true }).waitFor();
     await window
       .getByText("README に Node.js の要件と起動手順を追記しました。", { exact: false })
       .waitFor();
     await window.getByRole("button", { name: /^(Play from the start|最初から再生)$/ }).waitFor();
-    assert.equal(await window.getByRole("progressbar").getAttribute("aria-valuenow"), "3");
+    assert.equal(await timeline.getAttribute("aria-valuenow"), "3");
     log(`${name} ${version} (${process.platform}/${architecture}) replayed all 3 demo messages.`);
   } finally {
     await electron.close();
