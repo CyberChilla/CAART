@@ -18,11 +18,9 @@ const meta = {
     localization: ja,
     disabled: false,
     speed: PlaybackSpeeds.normal,
-    skipIdleGaps: false,
     onToggle: fn(),
     onSeek: fn(),
     onSpeedChange: fn(),
-    onSkipIdleGapsChange: fn(),
   },
 } satisfies Meta<typeof PlaybackControls>;
 
@@ -44,7 +42,6 @@ export const Playing: Story = {
     shown: 2,
     total: 3,
     speed: PlaybackSpeeds.double,
-    skipIdleGaps: true,
   },
 };
 

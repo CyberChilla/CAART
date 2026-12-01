@@ -1,13 +1,4 @@
-import {
-  ActionIcon,
-  Box,
-  Group,
-  SegmentedControl,
-  Slider,
-  Stack,
-  Switch,
-  Text,
-} from "@mantine/core";
+import { ActionIcon, Box, Group, SegmentedControl, Slider, Stack, Text } from "@mantine/core";
 import { IconPlayerPauseFilled, IconPlayerPlayFilled, IconReload } from "@tabler/icons-react";
 import type { Localization } from "../../src/localization.js";
 import { PlaybackSpeeds, type PlaybackSpeed } from "../../src/playback.mjs";
@@ -25,29 +16,16 @@ interface PlaybackControlsProps {
   shown: number;
   total: number;
   speed: PlaybackSpeed;
-  skipIdleGaps: boolean;
   disabled: boolean;
   localization: Localization;
   onToggle: () => void;
   onSeek: (cursor: number) => void;
   onSpeedChange: (speed: PlaybackSpeed) => void;
-  onSkipIdleGapsChange: (skipIdleGaps: boolean) => void;
 }
 
 export const PlaybackControls = (props: PlaybackControlsProps) => {
-  const {
-    action,
-    shown,
-    total,
-    speed,
-    skipIdleGaps,
-    disabled,
-    localization,
-    onToggle,
-    onSeek,
-    onSpeedChange,
-    onSkipIdleGapsChange,
-  } = props;
+  const { action, shown, total, speed, disabled, localization, onToggle, onSeek, onSpeedChange } =
+    props;
   const { language, text } = localization;
   const numberFormat = new Intl.NumberFormat(language);
   const shownText = numberFormat.format(shown);
@@ -87,7 +65,7 @@ export const PlaybackControls = (props: PlaybackControlsProps) => {
             {shownText} / {totalText}
           </Text>
         </Group>
-        <Group justify="space-between">
+        <Group>
           <SegmentedControl
             aria-label={text.speed}
             size="xs"
@@ -95,14 +73,6 @@ export const PlaybackControls = (props: PlaybackControlsProps) => {
             value={speed}
             disabled={disabled}
             onChange={onSpeedChange}
-          />
-          <Switch
-            size="sm"
-            color="indigo"
-            label={text.skipIdleGaps}
-            checked={skipIdleGaps}
-            disabled={disabled}
-            onChange={(event) => onSkipIdleGapsChange(event.currentTarget.checked)}
           />
         </Group>
       </Stack>

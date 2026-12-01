@@ -21,12 +21,6 @@ For desktop builds, see [Packaging](docs/packaging/README.md).
 
 ファイルは読み取り専用で開き、ログの処理と再生はアプリ内で完結します。
 
-### Playback controls
-
-- Drag the timeline or use the arrow keys to jump between messages. Home selects the start and End selects the final message. Playback continues from the selected position if it was already running.
-- Choose 1×, 2×, or 4×. Changing speed rescales the remaining wait before the next message.
-- **Skip long waits** is off by default. When it is on, recorded gaps over two seconds are capped at two seconds before applying the selected speed. The displayed timestamps stay as recorded.
-
 ## 表示言語
 
 OS の優先言語に従って、日本語または英語で表示します。どちらも優先言語に含まれない場合は英語で表示します。
