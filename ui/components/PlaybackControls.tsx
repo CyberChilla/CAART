@@ -1,5 +1,11 @@
 import { ActionIcon, Box, Group, SegmentedControl, Slider, Stack, Text } from "@mantine/core";
-import { IconPlayerPauseFilled, IconPlayerPlayFilled, IconReload } from "@tabler/icons-react";
+import {
+  IconPlayerPauseFilled,
+  IconPlayerPlayFilled,
+  IconPlayerSkipBackFilled,
+  IconPlayerSkipForwardFilled,
+  IconReload,
+} from "@tabler/icons-react";
 import type { Localization } from "../../src/localization.js";
 import { PlaybackSpeeds, type PlaybackSpeed } from "../../src/playback.mjs";
 
@@ -39,15 +45,6 @@ export const PlaybackControls = (props: PlaybackControlsProps) => {
     <Box component="footer" bg="white" px="xl" py="sm">
       <Stack w="100%" maw={736} mx="auto" gap="xs">
         <Group wrap="nowrap">
-          <ActionIcon
-            type="button"
-            aria-label={text[action]}
-            title={text[action]}
-            disabled={disabled}
-            onClick={onToggle}
-          >
-            <Icon size={18} aria-hidden="true" />
-          </ActionIcon>
           <Slider
             flex={1}
             color="indigo"
@@ -65,7 +62,38 @@ export const PlaybackControls = (props: PlaybackControlsProps) => {
             {shownText} / {totalText}
           </Text>
         </Group>
-        <Group>
+        <Group justify="space-between">
+          <Group gap={4} wrap="nowrap">
+            <ActionIcon
+              type="button"
+              variant="subtle"
+              aria-label={text.previousMessage}
+              title={text.previousMessage}
+              disabled={disabled || shown === 0}
+              onClick={() => onSeek(shown - 1)}
+            >
+              <IconPlayerSkipBackFilled size={18} aria-hidden="true" />
+            </ActionIcon>
+            <ActionIcon
+              type="button"
+              aria-label={text[action]}
+              title={text[action]}
+              disabled={disabled}
+              onClick={onToggle}
+            >
+              <Icon size={18} aria-hidden="true" />
+            </ActionIcon>
+            <ActionIcon
+              type="button"
+              variant="subtle"
+              aria-label={text.nextMessage}
+              title={text.nextMessage}
+              disabled={disabled || shown === total}
+              onClick={() => onSeek(shown + 1)}
+            >
+              <IconPlayerSkipForwardFilled size={18} aria-hidden="true" />
+            </ActionIcon>
+          </Group>
           <SegmentedControl
             aria-label={text.speed}
             size="xs"

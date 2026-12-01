@@ -46,9 +46,27 @@ try {
     await window.getByRole("button", { name: /^(Open log|ログを開く)$/ }).click();
     await window.getByText(basename(logPath), { exact: true }).waitFor();
     const timeline = window.getByRole("slider", { name: /^(Playback position|再生位置)$/ });
+    const previous = window.getByRole("button", { name: /^(Previous message|前のメッセージへ)$/ });
+    const next = window.getByRole("button", { name: /^(Next message|次のメッセージへ)$/ });
+    assert.equal(await previous.isDisabled(), true);
+    await next.click();
+    assert.equal(await timeline.getAttribute("aria-valuenow"), "1");
+    await window.getByText("README の起動手順を整理して。", { exact: true }).waitFor();
+    await next.click();
+    assert.equal(await timeline.getAttribute("aria-valuenow"), "2");
+    await previous.press("Enter");
+    assert.equal(await timeline.getAttribute("aria-valuenow"), "1");
+    assert.equal(await window.locator("main li").count(), 1);
+    await previous.click();
+    assert.equal(await timeline.getAttribute("aria-valuenow"), "0");
+    assert.equal(await previous.isDisabled(), true);
+
     await timeline.press("End");
     assert.equal(await timeline.getAttribute("aria-valuenow"), "3");
+    assert.equal(await next.isDisabled(), true);
     await window.getByRole("button", { name: /^(Play from the start|最初から再生)$/ }).waitFor();
+    await previous.click();
+    assert.equal(await timeline.getAttribute("aria-valuenow"), "2");
     await timeline.press("Home");
     assert.equal(await timeline.getAttribute("aria-valuenow"), "0");
 
