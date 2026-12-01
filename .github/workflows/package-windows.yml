@@ -1,18 +1,9 @@
 name: Package Windows
 
 on:
-  pull_request:
-    paths:
-      - .github/workflows/package-windows.yml
-      - packaging/windows.yml
-      - electron-builder.yml
-      - package*.json
-      - tsconfig.json
-      - vite.config.mts
-      - src/**
-      - ui/**
-      - scripts/smoke-packaged.mjs
-      - examples/demo.jsonl
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
