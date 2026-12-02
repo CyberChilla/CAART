@@ -31,3 +31,7 @@ OS の優先言語に従って、日本語または英語で表示します。�
 - 名前付きの関数は `const name = () => {}` の形で定義します。`npm run lint` は `let` と、`function` を使った関数宣言・関数式をエラーにします。
 - `npm run format:check` で整形をチェックします。
 - VS Code では、推奨拡張機能の ESLint と Prettier を入れると、保存時に自動修正と整形が実行されます。
+
+## License
+
+CAART is released under the [MIT License](LICENSE).
