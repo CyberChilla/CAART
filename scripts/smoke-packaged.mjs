@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { log } from "node:console";
-import { copyFile, mkdtemp, readFile, realpath, rm, stat } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import process from "node:process";
@@ -45,8 +45,7 @@ try {
     const notices = await readFile(join(resourcesPath, "THIRD_PARTY_NOTICES.md"), "utf8");
     assert.match(notices, /^## react - /m);
     assert.match(notices, /Permission is hereby granted/);
-    const runtimeDirectory =
-      process.platform === "darwin" ? resourcesPath : dirname(await realpath(executable));
+    const runtimeDirectory = process.platform === "darwin" ? resourcesPath : dirname(resourcesPath);
     for (const filename of ["LICENSE.electron.txt", "LICENSES.chromium.html"]) {
       assert.ok((await stat(join(runtimeDirectory, filename))).size > 0, `${filename} is empty`);
     }
