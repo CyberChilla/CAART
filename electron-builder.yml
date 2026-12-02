@@ -4,3 +4,9 @@ directories:
   output: artifacts
 files:
   - dist/**/*
+  - "!dist/ui/THIRD_PARTY_NOTICES.md"
+extraResources:
+  - from: LICENSE
+    to: LICENSE.caart.txt
+  - from: dist/ui/THIRD_PARTY_NOTICES.md
+    to: THIRD_PARTY_NOTICES.md

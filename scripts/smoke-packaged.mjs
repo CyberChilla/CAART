@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { log } from "node:console";
-import { copyFile, mkdtemp, readFile, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { URL } from "node:url";
 import { _electron } from "playwright";
@@ -27,15 +27,29 @@ try {
   });
 
   try {
-    const { packaged, name, version, architecture } = await electron.evaluate(({ app }) => ({
-      packaged: app.isPackaged,
-      name: app.getName(),
-      version: app.getVersion(),
-      architecture: process.arch,
-    }));
+    const { packaged, name, version, architecture, resourcesPath } = await electron.evaluate(
+      ({ app }) => ({
+        packaged: app.isPackaged,
+        name: app.getName(),
+        version: app.getVersion(),
+        architecture: process.arch,
+        resourcesPath: process.resourcesPath,
+      }),
+    );
     assert.equal(packaged, true);
     assert.equal(name, metadata.productName);
     assert.equal(version, metadata.version);
+
+    const expectedLicense = await readFile(new URL("../LICENSE", import.meta.url), "utf8");
+    assert.equal(await readFile(join(resourcesPath, "LICENSE.caart.txt"), "utf8"), expectedLicense);
+    const notices = await readFile(join(resourcesPath, "THIRD_PARTY_NOTICES.md"), "utf8");
+    assert.match(notices, /^## react - /m);
+    assert.match(notices, /Permission is hereby granted/);
+    const runtimeDirectory =
+      process.platform === "darwin" ? resourcesPath : dirname(resolve(executable));
+    for (const filename of ["LICENSE.electron.txt", "LICENSES.chromium.html"]) {
+      assert.ok((await stat(join(runtimeDirectory, filename))).size > 0, `${filename} is empty`);
+    }
 
     const window = await electron.firstWindow({ timeout: 15_000 });
     window.setDefaultTimeout(15_000);
