@@ -27,6 +27,12 @@ const createWindow = async (): Promise<void> => {
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event) => event.preventDefault());
 
+  const devServerUrl = process.env.CAART_DEV_SERVER_URL;
+  if (!app.isPackaged && devServerUrl) {
+    await window.loadURL(devServerUrl);
+    return;
+  }
+
   await window.loadFile(join(__dirname, "ui/index.html"));
 };
 

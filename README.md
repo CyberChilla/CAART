@@ -13,6 +13,13 @@ npm start
 
 For desktop builds, see [Packaging](docs/packaging/README.md).
 
+## Development
+
+Run `npm run dev` to start CAART with a Vite development server. Changes to React
+components and styles update in the running window. Changes to Electron's main
+process or preload restart the app. The command also watches both TypeScript
+projects for type errors. `npm start` continues to launch the built renderer.
+
 ## ログを再生する
 
 1. 「ログを開く」で Codex のセッションファイル（JSONL）を選びます。通常は `~/.codex/sessions` 以下にあります。動作を試すには `examples/demo.jsonl` を開いてください。
